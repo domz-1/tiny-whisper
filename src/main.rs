@@ -6,6 +6,15 @@ use std::process::Command;
 
 const HF_BASE: &str = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/main/models";
 
+const BG_BASE: egui::Color32 = egui::Color32::from_rgb(7, 10, 15);
+const BG_PANEL: egui::Color32 = egui::Color32::from_rgb(11, 16, 25);
+const BG_CARD: egui::Color32 = egui::Color32::from_rgb(15, 23, 38);
+const BORDER: egui::Color32 = egui::Color32::from_rgb(30, 41, 59);
+const CYAN: egui::Color32 = egui::Color32::from_rgb(0, 229, 255);
+const TEAL: egui::Color32 = egui::Color32::from_rgb(20, 184, 166);
+const TEXT_PRIMARY: egui::Color32 = egui::Color32::from_rgb(241, 245, 249);
+const TEXT_MUTED: egui::Color32 = egui::Color32::from_rgb(148, 163, 184);
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 struct HistoryEntry {
     timestamp: String,
@@ -57,10 +66,13 @@ struct TinyWhisperApp {
 impl TinyWhisperApp {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let mut visuals = egui::Visuals::dark();
-        visuals.panel_fill = egui::Color32::from_rgb(11, 15, 20);
-        visuals.window_fill = egui::Color32::from_rgb(17, 24, 39);
-        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(22, 31, 46);
-        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(30, 41, 59);
+        visuals.panel_fill = BG_BASE;
+        visuals.window_fill = BG_PANEL;
+        visuals.widgets.inactive.bg_fill = egui::Color32::from_rgb(20, 30, 48);
+        visuals.widgets.inactive.rounding = egui::Rounding::same(8.0);
+        visuals.widgets.hovered.bg_fill = egui::Color32::from_rgb(30, 45, 68);
+        visuals.widgets.hovered.rounding = egui::Rounding::same(8.0);
+        visuals.widgets.active.bg_fill = egui::Color32::from_rgb(0, 180, 216);
         visuals.selection.bg_fill = egui::Color32::from_rgb(0, 180, 216);
         cc.egui_ctx.set_visuals(visuals);
 
@@ -114,8 +126,6 @@ impl TinyWhisperApp {
     }
 
     fn apply_hotkeys(&mut self) {
-        let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
-        let script = format!("{home}/.local/bin/tinyasr-dictate.sh");
         let base = "/org/gnome/settings-daemon/plugins/media-keys/custom-keybindings";
         let _ = Command::new("gsettings")
             .args([
@@ -133,96 +143,177 @@ impl TinyWhisperApp {
                 &self.en_hotkey,
             ])
             .status();
-        self.status = format!("Applied hotkeys: AR={} | EN={} ({script})", self.ar_hotkey, self.en_hotkey);
+        self.status = format!("Applied hotkeys — AR: {} | EN: {}", self.ar_hotkey, self.en_hotkey);
+    }
+
+    fn card_frame() -> egui::Frame {
+        egui::Frame::none()
+            .fill(BG_CARD)
+            .stroke(egui::Stroke::new(1.0, BORDER))
+            .rounding(14.0)
+            .inner_margin(18.0)
     }
 
     fn draw_logo(ui: &mut egui::Ui, size: f32) {
         let (rect, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
         let p = ui.painter();
-        p.rect_filled(rect, size * 0.22, egui::Color32::from_rgb(15, 23, 42));
-        p.rect_stroke(rect, size * 0.22, egui::Stroke::new(1.5, egui::Color32::from_rgb(20, 184, 166)));
-        let heights = [0.22, 0.45, 0.72, 0.56, 0.82, 0.48, 0.24];
+        p.rect_filled(rect, size * 0.24, BG_BASE);
+        p.rect_stroke(rect, size * 0.24, egui::Stroke::new(1.5, TEAL));
+        let heights = [0.24, 0.48, 0.76, 0.56, 0.84, 0.50, 0.26];
         let bar_w = size * 0.06;
-        let gap = (size * 0.74 - bar_w * 7.0) / 6.0;
-        let start_x = rect.left() + size * 0.13;
+        let gap = (size * 0.72 - bar_w * 7.0) / 6.0;
+        let start_x = rect.left() + size * 0.14;
         let cy = rect.center().y;
         for (i, h) in heights.iter().enumerate() {
-            let bh = size * 0.72 * h;
+            let bh = size * 0.70 * h;
             let x = start_x + i as f32 * (bar_w + gap);
             let br = egui::Rect::from_min_max(egui::pos2(x, cy - bh / 2.0), egui::pos2(x + bar_w, cy + bh / 2.0));
-            let color = if i % 2 == 0 {
-                egui::Color32::from_rgb(0, 229, 255)
-            } else {
-                egui::Color32::from_rgb(20, 184, 166)
-            };
-            p.rect_filled(br, bar_w / 2.0, color);
+            p.rect_filled(br, bar_w / 2.0, if i % 2 == 0 { CYAN } else { TEAL });
         }
+    }
+
+    fn draw_waveform(ui: &mut egui::Ui, active: bool) {
+        let (rect, _) = ui.allocate_exact_size(egui::vec2(160.0, 42.0), egui::Sense::hover());
+        let p = ui.painter();
+        let t = ui.input(|i| i.time) as f32;
+        let bars = 12;
+        let bar_w = 6.0;
+        let gap = (rect.width() - bars as f32 * bar_w) / (bars as f32 - 1.0);
+        for i in 0..bars {
+            let amp = if active {
+                0.25 + 0.75 * ((t * 6.5 + i as f32 * 0.7).sin().abs())
+            } else {
+                0.18 + 0.14 * ((t * 1.6 + i as f32 * 0.55).sin().abs())
+            };
+            let bh = rect.height() * amp;
+            let x = rect.left() + i as f32 * (bar_w + gap);
+            let cy = rect.center().y;
+            let br = egui::Rect::from_min_max(egui::pos2(x, cy - bh / 2.0), egui::pos2(x + bar_w, cy + bh / 2.0));
+            let color = if active {
+                if i % 2 == 0 { CYAN } else { TEAL }
+            } else {
+                egui::Color32::from_rgb(51, 65, 85)
+            };
+            p.rect_filled(br, 3.0, color);
+        }
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(if active { 40 } else { 120 }));
+    }
+
+    fn stat_card(ui: &mut egui::Ui, label: &str, value: &str, accent: egui::Color32) {
+        Self::card_frame().inner_margin(14.0).show(ui, |ui| {
+            ui.set_min_width(160.0);
+            ui.label(egui::RichText::new(label).size(12.0).color(TEXT_MUTED));
+            ui.add_space(4.0);
+            ui.label(egui::RichText::new(value).size(22.0).strong().color(accent));
+        });
     }
 }
 
 impl eframe::App for TinyWhisperApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        let cyan = egui::Color32::from_rgb(0, 229, 255);
-        let teal = egui::Color32::from_rgb(20, 184, 166);
-        let muted = egui::Color32::from_rgb(148, 163, 184);
+        egui::SidePanel::left("sidebar")
+            .exact_width(216.0)
+            .frame(egui::Frame::none().fill(BG_PANEL).stroke(egui::Stroke::new(1.0, BORDER)).inner_margin(16.0))
+            .show(ctx, |ui| {
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    Self::draw_logo(ui, 40.0);
+                    ui.add_space(4.0);
+                    ui.vertical(|ui| {
+                        ui.label(egui::RichText::new("Tiny Whisper").strong().size(17.0).color(TEXT_PRIMARY));
+                        ui.label(egui::RichText::new("Offline AI Dictation").size(11.0).color(TEAL));
+                    });
+                });
+                ui.add_space(22.0);
 
-        egui::SidePanel::left("sidebar").exact_width(200.0).show(ctx, |ui| {
-            ui.add_space(14.0);
-            ui.horizontal(|ui| {
-                Self::draw_logo(ui, 38.0);
-                ui.vertical(|ui| {
-                    ui.label(egui::RichText::new("Tiny Whisper").strong().size(17.0).color(egui::Color32::WHITE));
-                    ui.label(egui::RichText::new("Offline AI Dictation").size(11.0).color(teal));
+                for (tab, label) in [
+                    (Tab::Dashboard, "Dashboard"),
+                    (Tab::Languages, "Languages"),
+                    (Tab::Hotkeys, "Hotkeys"),
+                    (Tab::History, "History"),
+                ] {
+                    let selected = self.tab == tab;
+                    let fill = if selected { egui::Color32::from_rgb(15, 38, 56) } else { egui::Color32::TRANSPARENT };
+                    let stroke = if selected { egui::Stroke::new(1.0, TEAL) } else { egui::Stroke::NONE };
+                    let resp = egui::Frame::none()
+                        .fill(fill)
+                        .stroke(stroke)
+                        .rounding(10.0)
+                        .inner_margin(egui::Margin::symmetric(12.0, 9.0))
+                        .show(ui, |ui| {
+                            ui.set_min_width(156.0);
+                            ui.label(
+                                egui::RichText::new(label)
+                                    .size(14.0)
+                                    .strong()
+                                    .color(if selected { CYAN } else { TEXT_MUTED }),
+                            );
+                        })
+                        .response
+                        .interact(egui::Sense::click());
+                    if resp.clicked() {
+                        self.tab = tab;
+                    }
+                    ui.add_space(4.0);
+                }
+
+                ui.with_layout(egui::Layout::bottom_up(egui::Align::LEFT), |ui| {
+                    ui.label(egui::RichText::new("v0.1.0 • CPU Only").size(11.0).color(TEXT_MUTED));
                 });
             });
-            ui.add_space(18.0);
-            ui.separator();
-            ui.add_space(10.0);
 
-            for (tab, label) in [
-                (Tab::Dashboard, "Dashboard"),
-                (Tab::Languages, "Languages"),
-                (Tab::Hotkeys, "Hotkeys"),
-                (Tab::History, "History"),
-            ] {
-                let selected = self.tab == tab;
-                let btn = egui::SelectableLabel::new(
-                    selected,
-                    egui::RichText::new(label).size(14.0).color(if selected { cyan } else { egui::Color32::WHITE }),
-                );
-                if ui.add_sized([180.0, 34.0], btn).clicked() {
-                    self.tab = tab;
-                }
-            }
-        });
-
-        egui::TopBottomPanel::bottom("statusbar").exact_height(28.0).show(ctx, |ui| {
-            ui.horizontal_centered(|ui| {
-                ui.label(egui::RichText::new(&self.status).size(12.0).color(muted));
+        egui::TopBottomPanel::bottom("statusbar")
+            .exact_height(30.0)
+            .frame(egui::Frame::none().fill(BG_PANEL).stroke(egui::Stroke::new(1.0, BORDER)).inner_margin(egui::Margin::symmetric(16.0, 0.0)))
+            .show(ctx, |ui| {
+                ui.horizontal_centered(|ui| {
+                    let dot_color = if self.is_recording { CYAN } else { TEAL };
+                    let (r, _) = ui.allocate_exact_size(egui::vec2(8.0, 8.0), egui::Sense::hover());
+                    ui.painter().circle_filled(r.center(), 4.0, dot_color);
+                    ui.add_space(6.0);
+                    ui.label(egui::RichText::new(&self.status).size(12.0).color(TEXT_MUTED));
+                });
             });
-        });
 
-        egui::CentralPanel::default().show(ctx, |ui| {
-            ui.add_space(12.0);
-            match self.tab {
+        egui::CentralPanel::default()
+            .frame(egui::Frame::none().fill(BG_BASE).inner_margin(24.0))
+            .show(ctx, |ui| match self.tab {
                 Tab::Dashboard => {
-                    ui.heading(egui::RichText::new("Dashboard").color(egui::Color32::WHITE));
-                    ui.add_space(8.0);
-                    egui::Frame::none()
-                        .fill(egui::Color32::from_rgb(17, 24, 39))
-                        .rounding(12.0)
-                        .inner_margin(16.0)
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                Self::draw_logo(ui, 44.0);
-                                ui.add_space(10.0);
-                                ui.vertical(|ui| {
-                                    ui.label(egui::RichText::new(if self.is_recording { "Listening..." } else { "Ready to dictate" }).strong().size(16.0).color(if self.is_recording { cyan } else { egui::Color32::WHITE }));
-                                    ui.label(egui::RichText::new(format!("Arabic hotkey: {}  |  English hotkey: {}", self.ar_hotkey, self.en_hotkey)).size(12.0).color(muted));
-                                });
+                    ui.heading(egui::RichText::new("Dashboard").size(26.0).strong().color(TEXT_PRIMARY));
+                    ui.label(egui::RichText::new("Instant offline speech-to-text powered by Telegram TinyASR.").color(TEXT_MUTED));
+                    ui.add_space(16.0);
+
+                    Self::card_frame().show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            Self::draw_waveform(ui, self.is_recording);
+                            ui.add_space(16.0);
+                            ui.vertical(|ui| {
+                                ui.label(
+                                    egui::RichText::new(if self.is_recording { "Listening..." } else { "Ready to dictate" })
+                                        .size(20.0)
+                                        .strong()
+                                        .color(if self.is_recording { CYAN } else { TEXT_PRIMARY }),
+                                );
+                                ui.label(
+                                    egui::RichText::new(format!(
+                                        "Active language: {}  •  Tap hotkey to toggle",
+                                        if self.active_lang == "ar" { "Arabic (AR)" } else { "English (EN)" }
+                                    ))
+                                    .size(13.0)
+                                    .color(TEXT_MUTED),
+                                );
                             });
-                            ui.add_space(14.0);
-                            if ui.button(if self.is_recording { "Stop Recording" } else { "Toggle Dictation (AR)" }).clicked() {
+                        });
+                        ui.add_space(16.0);
+                        ui.horizontal(|ui| {
+                            let btn_text = if self.is_recording { "Stop Recording" } else { "Start Dictation" };
+                            let btn = egui::Button::new(
+                                egui::RichText::new(btn_text).strong().color(BG_BASE),
+                            )
+                            .fill(if self.is_recording { egui::Color32::from_rgb(248, 113, 113) } else { CYAN })
+                            .rounding(10.0)
+                            .min_size(egui::vec2(150.0, 38.0));
+                            if ui.add(btn).clicked() {
                                 let home = std::env::var("HOME").unwrap_or_else(|_| ".".into());
                                 let _ = Command::new(format!("{home}/.local/bin/tinyasr-dictate.sh"))
                                     .arg(&self.active_lang)
@@ -230,113 +321,128 @@ impl eframe::App for TinyWhisperApp {
                                 self.is_recording = !self.is_recording;
                                 self.status = if self.is_recording { "Listening...".into() } else { "Transcribing...".into() };
                             }
+                            ui.add_space(10.0);
+                            ui.selectable_value(&mut self.active_lang, "ar".into(), "Arabic (AR)");
+                            ui.selectable_value(&mut self.active_lang, "en".into(), "English (EN)");
                         });
-                    ui.add_space(12.0);
+                    });
+
+                    ui.add_space(16.0);
                     let installed = MODELS.iter().filter(|m| self.model_installed(m.file)).count();
-                    ui.label(egui::RichText::new(format!("Installed models: {installed} / {}", MODELS.len())).color(teal));
+                    ui.horizontal(|ui| {
+                        Self::stat_card(ui, "Installed Models", &format!("{installed} / {}", MODELS.len()), TEAL);
+                        ui.add_space(12.0);
+                        Self::stat_card(ui, "Arabic Hotkey", &self.ar_hotkey, CYAN);
+                        ui.add_space(12.0);
+                        Self::stat_card(ui, "Engine", "CPU INT4", TEXT_PRIMARY);
+                    });
                 }
                 Tab::Languages => {
-                    ui.heading(egui::RichText::new("Language Model Manager").color(egui::Color32::WHITE));
-                    ui.label(egui::RichText::new("Download or remove TinyASR quantized INT4 models (~30 MB each).").color(muted));
-                    ui.add_space(10.0);
+                    ui.heading(egui::RichText::new("Languages").size(26.0).strong().color(TEXT_PRIMARY));
+                    ui.label(egui::RichText::new("Download or remove quantized TinyASR models (~30 MB each).").color(TEXT_MUTED));
+                    ui.add_space(14.0);
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         for spec in MODELS {
                             let installed = self.model_installed(spec.file);
-                            egui::Frame::none()
-                                .fill(egui::Color32::from_rgb(17, 24, 39))
-                                .rounding(8.0)
-                                .inner_margin(10.0)
-                                .show(ui, |ui| {
-                                    ui.horizontal(|ui| {
-                                        ui.vertical(|ui| {
-                                            ui.label(egui::RichText::new(spec.name).strong().color(egui::Color32::WHITE));
-                                            ui.label(egui::RichText::new(format!("{}  •  {}", spec.file, spec.size_mb)).size(11.0).color(muted));
-                                        });
-                                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                            if installed {
-                                                if spec.code != "vad" && ui.button("Delete").clicked() {
-                                                    self.delete_model(spec);
-                                                }
-                                                ui.label(egui::RichText::new("Installed").color(teal));
-                                            } else if ui.button("Download").clicked() {
-                                                self.download_model(spec);
+                            Self::card_frame().inner_margin(14.0).show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.vertical(|ui| {
+                                        ui.label(egui::RichText::new(spec.name).size(15.0).strong().color(TEXT_PRIMARY));
+                                        ui.label(egui::RichText::new(format!("{}  •  {}", spec.file, spec.size_mb)).size(12.0).color(TEXT_MUTED));
+                                    });
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        if installed {
+                                            if spec.code != "vad" && ui.button("Delete").clicked() {
+                                                self.delete_model(spec);
                                             }
-                                        });
+                                            ui.label(egui::RichText::new("Installed").strong().color(TEAL));
+                                        } else if ui.button("Download").clicked() {
+                                            self.download_model(spec);
+                                        }
                                     });
                                 });
-                            ui.add_space(6.0);
+                            });
+                            ui.add_space(8.0);
                         }
                     });
                 }
                 Tab::Hotkeys => {
-                    ui.heading(egui::RichText::new("Hotkey Settings").color(egui::Color32::WHITE));
-                    ui.label(egui::RichText::new("Customize global toggle keys (GNOME format, e.g. Page_Down, F9, <Ctrl><Alt>v).").color(muted));
-                    ui.add_space(12.0);
-                    egui::Grid::new("hotkeys_grid").num_columns(2).spacing([16.0, 12.0]).show(ui, |ui| {
-                        ui.label("Arabic Dictation:");
-                        ui.text_edit_singleline(&mut self.ar_hotkey);
-                        ui.end_row();
-
-                        ui.label("English Dictation:");
-                        ui.text_edit_singleline(&mut self.en_hotkey);
-                        ui.end_row();
-                    });
+                    ui.heading(egui::RichText::new("Hotkeys").size(26.0).strong().color(TEXT_PRIMARY));
+                    ui.label(egui::RichText::new("Customize global toggle shortcuts (GNOME format).").color(TEXT_MUTED));
                     ui.add_space(14.0);
-                    if ui.button("Apply Hotkeys").clicked() {
-                        self.apply_hotkeys();
-                    }
+                    Self::card_frame().show(ui, |ui| {
+                        egui::Grid::new("hotkeys_grid").num_columns(2).spacing([20.0, 14.0]).show(ui, |ui| {
+                            ui.label(egui::RichText::new("Arabic Dictation:").strong());
+                            ui.text_edit_singleline(&mut self.ar_hotkey);
+                            ui.end_row();
+                            ui.label(egui::RichText::new("English Dictation:").strong());
+                            ui.text_edit_singleline(&mut self.en_hotkey);
+                            ui.end_row();
+                        });
+                        ui.add_space(14.0);
+                        ui.horizontal(|ui| {
+                            ui.label(egui::RichText::new("Quick presets (AR):").size(12.0).color(TEXT_MUTED));
+                            for preset in ["Page_Down", "F9", "F10", "<Ctrl><Alt>v"] {
+                                if ui.button(preset).clicked() {
+                                    self.ar_hotkey = preset.into();
+                                }
+                            }
+                        });
+                        ui.add_space(14.0);
+                        if ui.add(egui::Button::new(egui::RichText::new("Apply Hotkeys").strong().color(BG_BASE)).fill(CYAN).rounding(8.0)).clicked() {
+                            self.apply_hotkeys();
+                        }
+                    });
                 }
                 Tab::History => {
                     ui.horizontal(|ui| {
-                        ui.heading(egui::RichText::new("Transcription History").color(egui::Color32::WHITE));
+                        ui.heading(egui::RichText::new("History").size(26.0).strong().color(TEXT_PRIMARY));
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button("Clear").clicked() {
+                            if ui.button("Clear All").clicked() {
                                 self.history.clear();
                                 let _ = fs::remove_file(&self.history_path);
                                 self.status = "History cleared.".into();
                             }
                         });
                     });
-                    ui.add_space(8.0);
-                    ui.text_edit_singleline(&mut self.history_search);
-                    ui.add_space(8.0);
+                    ui.add_space(10.0);
+                    ui.add(egui::TextEdit::singleline(&mut self.history_search).hint_text("Search transcriptions..."));
+                    ui.add_space(12.0);
                     let q = self.history_search.to_lowercase();
                     egui::ScrollArea::vertical().show(ui, |ui| {
                         if self.history.is_empty() {
-                            ui.label(egui::RichText::new("No transcriptions recorded yet.").color(muted));
+                            Self::card_frame().show(ui, |ui| {
+                                ui.label(egui::RichText::new("No transcriptions recorded yet.").color(TEXT_MUTED));
+                            });
                         }
                         for entry in self.history.iter().rev() {
                             if !q.is_empty() && !entry.text.to_lowercase().contains(&q) {
                                 continue;
                             }
-                            egui::Frame::none()
-                                .fill(egui::Color32::from_rgb(17, 24, 39))
-                                .rounding(8.0)
-                                .inner_margin(10.0)
-                                .show(ui, |ui| {
-                                    ui.horizontal(|ui| {
-                                        ui.label(egui::RichText::new(format!("{} • {}", entry.lang.to_uppercase(), entry.timestamp)).size(11.0).color(teal));
-                                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                                            if ui.button("Copy").clicked() {
-                                                ui.ctx().copy_text(entry.text.clone());
-                                                self.status = "Copied to clipboard.".into();
-                                            }
-                                        });
+                            Self::card_frame().inner_margin(14.0).show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    ui.label(egui::RichText::new(format!("{}  •  {}", entry.lang.to_uppercase(), entry.timestamp)).size(11.0).color(TEAL));
+                                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                                        if ui.button("Copy").clicked() {
+                                            ui.ctx().copy_text(entry.text.clone());
+                                            self.status = "Copied to clipboard.".into();
+                                        }
                                     });
-                                    ui.label(&entry.text);
                                 });
-                            ui.add_space(6.0);
+                                ui.add_space(4.0);
+                                ui.label(egui::RichText::new(&entry.text).size(15.0).color(TEXT_PRIMARY));
+                            });
+                            ui.add_space(8.0);
                         }
                     });
                 }
-            }
-        });
+            });
     }
 }
 
 fn main() -> eframe::Result<()> {
     let pill_mode = std::env::args().any(|a| a == "--pill");
-    let size = if pill_mode { [220.0, 56.0] } else { [820.0, 540.0] };
+    let size = if pill_mode { [220.0, 56.0] } else { [880.0, 580.0] };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_inner_size(size)
