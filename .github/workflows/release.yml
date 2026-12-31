@@ -1,0 +1,46 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux GUI dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxkbcommon-dev libssl-dev libgtk-3-dev
+
+      - name: Build Tiny Whisper GUI
+        run: cargo build --release
+
+      - name: Package release archive
+        run: |
+          mkdir -p dist/tiny-whisper-linux-x86_64
+          cp target/release/tiny-whisper dist/tiny-whisper-linux-x86_64/
+          cp linux/tinyasr-dictate.sh dist/tiny-whisper-linux-x86_64/
+          cp linux/install.sh dist/tiny-whisper-linux-x86_64/
+          cp assets/logo.svg dist/tiny-whisper-linux-x86_64/
+          cp assets/tiny-whisper.desktop dist/tiny-whisper-linux-x86_64/
+          cp README.md dist/tiny-whisper-linux-x86_64/
+          tar -czf tiny-whisper-linux-x86_64.tar.gz -C dist tiny-whisper-linux-x86_64
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: tiny-whisper-linux-x86_64.tar.gz
+          generate_release_notes: true
