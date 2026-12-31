@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Tiny Whisper
+Comment=Offline AI Speech-to-Text Dictation (TinyASR)
+Exec=tiny-whisper
+Icon=tiny-whisper
+Terminal=false
+Type=Application
+Categories=AudioVideo;Utility;
+StartupNotify=true

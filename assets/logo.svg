@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0B0F14"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00E5FF"/>
+      <stop offset="55%" stop-color="#14B8A6"/>
+      <stop offset="100%" stop-color="#06B6D4"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="45%">
+      <stop offset="0%" stop-color="#00E5FF" stop-opacity="0.28"/>
+      <stop offset="65%" stop-color="#14B8A6" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0B0F14" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="neon" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Rounded square base -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#bg)" stroke="#1E293B" stroke-width="6"/>
+  <!-- Soft ambient cyan glow -->
+  <circle cx="256" cy="256" r="200" fill="url(#glow)"/>
+  <!-- Subtle inner ring -->
+  <circle cx="256" cy="256" r="168" fill="none" stroke="#00E5FF" stroke-opacity="0.14" stroke-width="2"/>
+
+  <!-- Glowing whisper sound-wave bars -->
+  <g fill="url(#wave)" filter="url(#neon)">
+    <rect x="116" y="226" width="24" height="60" rx="12"/>
+    <rect x="158" y="176" width="24" height="160" rx="12"/>
+    <rect x="200" y="128" width="24" height="256" rx="12"/>
+    <rect x="244" y="156" width="24" height="200" rx="12"/>
+    <rect x="288" y="106" width="24" height="300" rx="12"/>
+    <rect x="330" y="172" width="24" height="168" rx="12"/>
+    <rect x="372" y="222" width="24" height="68" rx="12"/>
+  </g>
+</svg>
