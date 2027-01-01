@@ -51,6 +51,40 @@ cargo build --release
 
 ---
 
+## Project Structure
+
+```text
+.
+├── app/          # Rust + egui desktop application (Cargo.toml, Cargo.lock, src/)
+├── extension/    # GNOME Shell 45/46/47 live captions & translation extension
+├── cli/          # Standalone tinyasr CLI wrapper source (main.rs)
+├── linux/        # Installer and push-to-talk dictation scripts
+├── assets/       # Logo, cover art, and .desktop entry
+└── README.md
+```
+
+### Run the Desktop App from `app/`
+
+```bash
+cd app
+cargo build --release
+./target/release/tiny-whisper
+```
+
+### Install the Live Captions Extension from `extension/`
+
+Requires GNOME Shell 45/46/47 and the TinyASR CLI/models from `linux/install.sh` above.
+
+```bash
+chmod +x extension/install.sh extension/captions-worker.sh
+./extension/install.sh
+gnome-extensions enable tiny-whisper-captions@domz-1.github.io
+```
+
+See [`extension/README.md`](extension/README.md) for usage, preferences, and troubleshooting.
+
+---
+
 ## macOS & Windows
 
 - **macOS:** Install `sox` + `rust`, build `tinyasr` with `cli/main.rs`, record 16 kHz mono WAV with `sox -d`, paste via `pbcopy` + `osascript`, and bind a hotkey in Raycast / Alfred / Hammerspoon.

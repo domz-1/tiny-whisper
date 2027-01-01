@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.tiny-whisper-captions"
+          path="/org/gnome/shell/extensions/tiny-whisper-captions/">
+    <key name="source-lang" type="s">
+      <default>'en'</default>
+      <summary>Source language</summary>
+      <description>Language spoken into the microphone or captured from system audio.</description>
+    </key>
+    <key name="target-lang" type="s">
+      <default>'ar'</default>
+      <summary>Target language</summary>
+      <description>Language used when translation is enabled.</description>
+    </key>
+    <key name="translate-enabled" type="b">
+      <default>false</default>
+      <summary>Enable translation</summary>
+      <description>Translate transcribed captions into the target language.</description>
+    </key>
+    <key name="capture-mode" type="s">
+      <default>'mic'</default>
+      <choices>
+        <choice value="mic"/>
+        <choice value="system"/>
+      </choices>
+      <summary>Capture source</summary>
+      <description>Capture from the default microphone or from the system audio monitor sink.</description>
+    </key>
+    <key name="font-size" type="i">
+      <default>20</default>
+      <range min="12" max="48"/>
+      <summary>Caption font size</summary>
+      <description>Font size of the floating caption pill in pixels.</description>
+    </key>
+  </schema>
+</schemalist>

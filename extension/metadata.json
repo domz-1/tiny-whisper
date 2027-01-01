@@ -1,0 +1,9 @@
+{
+  "uuid": "tiny-whisper-captions@domz-1.github.io",
+  "name": "Tiny Whisper Live Captions",
+  "description": "Free, offline live captions and translation powered by TinyASR. Displays a sleek floating caption pill on your desktop.",
+  "shell-version": ["45", "46", "47"],
+  "url": "https://github.com/domz-1/tiny-whisper",
+  "settings-schema": "org.gnome.shell.extensions.tiny-whisper-captions",
+  "gettext-domain": "tiny-whisper-captions"
+}
